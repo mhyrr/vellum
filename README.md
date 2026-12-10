@@ -1,0 +1,95 @@
+# Vellum
+
+A reading pane for markdown in Claude Code.
+
+Claude Code's built-in file viewer shows a markdown file as numbered lines of
+raw text. Vellum is a mod that opens the file as a typeset page beside the
+chat: headings look like headings, tables line up, code sits in a panel, and
+the text wraps at a width you can read.
+
+## Install
+
+At the prompt of a Claude Code terminal session:
+
+```
+/plugin install vellum --marketplace mhyrr/vellum
+```
+
+Answer `y` to add the marketplace, then pick a scope. Or from a shell:
+
+```
+claude plugin install vellum --marketplace mhyrr/vellum
+```
+
+In the desktop app, where `/plugin` does not run: click + next to the prompt
+box, then Plugins, Add marketplace with `mhyrr/vellum`, then Add plugin.
+
+## Use
+
+- Click the name of a markdown file in one of Claude's replies. This needs the
+  fullscreen terminal layout, which is the layout that reports clicks.
+- Or type `/vellum docs/FILE.md`. With no path, `/vellum` reopens the last file,
+  or `README.md`.
+
+Keys, while the pane has the keyboard:
+
+| Key | Does |
+| --- | --- |
+| `c` | Show the contents list; pick a heading to jump to it |
+| `f` | Give the pane the full window, or put it back beside the chat |
+| `m` | Hide or show the frontmatter |
+| `b` | Go back to the file you came from |
+| `t` | Go to the top |
+| `r` | Reload the file from disk |
+| Esc | Close the pane |
+
+## What it draws
+
+- **Headings**: a title in the accent colour, and a thin rule above each section.
+- **Paragraphs**: lines the file wraps by hand are joined and wrapped once, at
+  the pane's width, up to 88 columns.
+- **Tables**: columns sized to fit, a bold header row, cells that wrap in place.
+- **Code**: a tinted panel with syntax highlighting and the language's name.
+- **Lists**: hanging indents, a bullet per nesting level, task checkboxes.
+- **Quotes and callouts**: a coloured bar; `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
+  `[!WARNING]` and `[!CAUTION]` get a label and a colour of their own.
+- **Frontmatter**: YAML at the top of a file is shown as rows of key and value,
+  or as a YAML block when it nests.
+- **Links**: a link to another markdown file opens in the pane, `#section`
+  anchors included.
+
+## What it changes in a session
+
+Vellum is a hooks module, and it does three things you should know about:
+
+1. It adds one short section to the system prompt. The section asks Claude to
+   write the name of a markdown file as a link, so that there is something to
+   click. The text is the `LINKS` constant in `hooks/register.tsx`.
+2. It redraws a reply that names a markdown file, to catch the click. Every
+   other reply is left alone.
+3. It reads the files you open, with the same access the session has. It
+   writes nothing and sends nothing anywhere.
+
+## Limits
+
+- The terminal has one typeface and one size, so hierarchy comes from weight,
+  colour, rules and space.
+- A docked pane is at most 45% of the terminal's width; that limit is Claude
+  Code's. Press `f` for the full window.
+- A list item that holds a second paragraph or a code block is drawn the plain
+  way, as a reply draws it.
+- Table alignment markers, images, raw HTML and reference-style links are not
+  handled yet.
+- The code panel's tint is chosen for a dark theme.
+
+## Develop
+
+```
+claude --plugin-dir .          # run a session with the mod loaded from this folder
+claude plugin validate .       # check the manifest and the module
+claude plugin test .           # run hooks/vellum.test.tsx
+```
+
+## License
+
+MIT

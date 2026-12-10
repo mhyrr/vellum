@@ -1,0 +1,12 @@
+{
+  "name": "vellum",
+  "owner": {
+    "name": "mhyrr"
+  },
+  "plugins": [
+    {
+      "name": "vellum",
+      "source": "./"
+    }
+  ]
+}

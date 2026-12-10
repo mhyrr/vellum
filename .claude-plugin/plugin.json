@@ -1,0 +1,10 @@
+{
+  "name": "vellum",
+  "version": "0.1.0",
+  "description": "A reading pane for markdown in Claude Code: typeset headings, tables, code and frontmatter, with links that open in the pane.",
+  "author": {
+    "name": "mhyrr"
+  },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
