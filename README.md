@@ -2,9 +2,9 @@
 
 A reading pane for markdown in Claude Code.
 
-<p align="center">
-  <img src="assets/pane.png" alt="A markdown file in the Vellum pane: a coloured title, section rules, a wrapped paragraph and a table with aligned columns" width="720">
-</p>
+| Built-in viewer | Vellum |
+| --- | --- |
+| <img src="assets/before.png" alt="demo/tour.md in Claude Code's built-in viewer: numbered lines of raw markdown, with pipes for the table and asterisks around bold text" width="420"> | <img src="assets/pane.png" alt="demo/tour.md in the Vellum pane: frontmatter as rows, a coloured title, a wrapped paragraph with bold, italic and a link, and a table with aligned columns" width="420"> |
 
 Claude Code's built-in file viewer shows a markdown file as numbered lines of
 raw text. Vellum is a mod that opens the file as a typeset page beside the
@@ -37,7 +37,7 @@ box, then Plugins, Add marketplace with `mhyrr/vellum`, then Add plugin.
 
 The pane sits beside the chat, and the chat stays live while you read:
 
-![The Vellum pane docked to the right of a Claude Code session](assets/beside-chat.jpeg)
+![The Vellum pane docked to the right of a Claude Code session, beside a reply that links to demo/tour.md](assets/beside-chat.png)
 
 Keys, while the pane has the keyboard:
 
@@ -51,7 +51,11 @@ Keys, while the pane has the keyboard:
 | `r` | Reload the file from disk |
 | Esc | Close the pane |
 
+<img src="assets/contents.png" alt="The contents list of demo/tour.md: its headings, indented by level" width="560">
+
 ## What it draws
+
+<img src="assets/blocks.png" alt="A table with wrapped cells, a code panel labelled markdown, and a nested list, in the Vellum pane" width="560">
 
 - **Headings**: a title in the accent colour, and a thin rule above each section.
 - **Paragraphs**: lines the file wraps by hand are joined and wrapped once, at
