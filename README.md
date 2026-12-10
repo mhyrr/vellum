@@ -2,6 +2,10 @@
 
 A reading pane for markdown in Claude Code.
 
+<p align="center">
+  <img src="assets/pane.png" alt="A markdown file in the Vellum pane: a coloured title, section rules, a wrapped paragraph and a table with aligned columns" width="720">
+</p>
+
 Claude Code's built-in file viewer shows a markdown file as numbered lines of
 raw text. Vellum is a mod that opens the file as a typeset page beside the
 chat: headings look like headings, tables line up, code sits in a panel, and
@@ -30,6 +34,10 @@ box, then Plugins, Add marketplace with `mhyrr/vellum`, then Add plugin.
   fullscreen terminal layout, which is the layout that reports clicks.
 - Or type `/vellum docs/FILE.md`. With no path, `/vellum` reopens the last file,
   or `README.md`.
+
+The pane sits beside the chat, and the chat stays live while you read:
+
+![The Vellum pane docked to the right of a Claude Code session](assets/beside-chat.jpeg)
 
 Keys, while the pane has the keyboard:
 
