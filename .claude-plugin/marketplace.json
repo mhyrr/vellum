@@ -1,5 +1,6 @@
 {
   "name": "vellum",
+  "description": "A better markdown reading pane",
   "owner": {
     "name": "mhyrr"
   },
