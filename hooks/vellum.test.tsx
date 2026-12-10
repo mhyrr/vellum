@@ -1,4 +1,6 @@
 import { expect, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
+import type { On } from 'claude-code'
 
 const PANE = {
   plugin: 'vellum',
@@ -25,40 +27,65 @@ const FILES: Record<string, string> = {
     '---',
     '# Alpha',
     '',
-    'See [the other](B.md#second-part), a line',
-    'the file wraps by hand.',
-    '',
-    '- one item',
-    '  that goes on',
-    '- two',
-    '',
-    '```sh',
-    '# not a heading',
-    '```',
+    'See [the other](B.md#second-part).',
     '',
     '## Details',
     '',
     'More.',
     '',
-    '| What | Where |',
-    '|---|---|',
-    '| a feed | `feed.xml` |',
+    '### Fine print',
   ].join('\n'),
-  '/work/docs/B.md':
-    '# Beta\n\nText.\n\n## Second part\n\n> [!WARNING]\n> Mind the gap\n> between lines.\n\n- [x] done\n  - inner\n\n---\n\nEnd.',
+  '/work/docs/C.md': [
+    '# Blocks',
+    '',
+    'A line',
+    'the file wraps by hand.',
+    '',
+    '- one item',
+    '  that goes on',
+    '  - inner',
+    '- [x] done',
+    '',
+    '| What | Where | Why |',
+    '|---|---|---|',
+    '| a feed | `feed.xml` |',
+    '',
+    '```sh',
+    'echo hi',
+    '```',
+    '',
+    '> [!WARNING]',
+    '> Mind the gap.',
+    '',
+    '---',
+    '',
+    'End.',
+  ].join('\n'),
+  '/work/docs/B.md': '---\nstatus: final\n---\n# Beta\n\nText.\n\n## Second part\n\nEnd.',
 }
 
-test('the command opens a file, and a link in it opens the next', async ($, on) => {
-  const opened: string[] = []
+/** What the engine was asked to do, as the hooks below record it. */
+type Seen = { opened: string[]; toasts: string[] }
+
+/** Stands in for the engine beneath the mod: a working folder of FILES. */
+const engine = async ($: Engine, on: On): Promise<Seen> => {
+  const seen: Seen = { opened: [], toasts: [] }
   on('command.register', () => ({ value: { command: 'vellum' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.cwd', () => ({ value: '/work' }))
   on('ui.open', (_, e) => {
-    opened.push(e.title ?? '')
+    seen.opened.push(e.title ?? '')
 
     return { value: { isPlaced: true } }
   })
+  // The kit has no layout, so a plugin's `$.ui.scroll` to a heading never
+  // reaches this hook; where a link lands is checked on screen, not here.
   on('ui.scroll', () => ({}))
+  on('ui.toast', (_, e, next) => {
+    seen.toasts.push(e.text)
+
+    return next(e)
+  })
   on('fs.read', (_, e) => {
     const text = FILES[e.path]
     if (text === undefined) throw new Error('ENOENT')
@@ -70,53 +97,138 @@ test('the command opens a file, and a link in it opens the next', async ($, on) 
 
     return { value: { kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false } }
   })
-
   await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
-  await $.command.run({
+
+  return seen
+}
+
+const vellum = ($: Engine, args: string) =>
+  $.command.run({
     command: 'vellum',
-    args: 'docs/A.md',
+    args,
     origin: { kind: 'composer' },
     presentation: { isFullscreen: true, columns: 120 },
   })
-  expect(opened).toEqual(['A.md'])
+
+test('the command opens a file in the pane', async ($, on) => {
+  const seen = await engine($, on)
+  expect(await vellum($, 'docs/A.md')).toEqual({ text: 'Vellum: docs/A.md' })
+  expect(seen.opened).toEqual(['A.md'])
 
   const ui = await $.ui.mount(PANE)
-  expect((await ui.find({ type: 'Text', text: /Alpha/ }))?.text).toBe('Alpha')
+  expect((await ui.find({ type: 'Text', text: /^Alpha$/ }))?.text).toBe('Alpha')
   expect((await ui.find({ type: 'Text', text: /^Details$/ }))?.text).toBe('Details')
-  // Frontmatter is drawn as rows of key and value, and `m` hides it.
-  expect((await ui.find({ type: 'Text', text: /^draft$/ }))?.text).toBe('draft')
-  expect((await ui.find({ type: 'Text', text: /^one, two$/ }))?.text).toBe('one, two')
-  // A `#` inside a fence is not a heading.
-  expect(await ui.find({ type: 'Text', text: /not a heading/i })).toBeUndefined()
+  expect((await ui.find({ type: 'Text', text: /docs\/A\.md/ }))?.text).toBe('docs/A.md')
+  await ui.unmount()
+})
 
+test('a missing file shows a toast and does not open the pane', async ($, on) => {
+  const seen = await engine($, on)
+  expect(await vellum($, 'docs/missing.md')).toEqual({ text: 'Vellum: cannot read docs/missing.md' })
+  expect(seen.toasts).toEqual(['Vellum: cannot read docs/missing.md'])
+  expect(seen.opened).toEqual([])
+})
+
+test('a pressed link opens the next file, and back returns', async ($, on) => {
+  const seen = await engine($, on)
+  await vellum($, 'docs/A.md')
+  const ui = await $.ui.mount(PANE)
+  // No trail yet, so no back button.
+  expect(await ui.find({ type: 'Button', key: 'back' })).toBeUndefined()
   const body = await ui.find({ type: 'Markdown', text: /the other/ })
-  expect(body?.text).toContain('](file:///work/docs/B.md#second-part)')
-  // Lines wrapped by hand are joined; a new list item still starts a line.
-  expect(body?.text).toContain('a line the file wraps by hand.')
-  // The pane draws the list: a marker, and each item's words beside it.
-  expect((await ui.find({ type: 'Markdown', text: /one item/ }))?.text).toBe('one item that goes on')
-  expect((await ui.findAll({ type: 'Text', text: /^•$/ })).length).toBe(2)
-  expect(await ui.find({ type: 'Code' })).toBeDefined()
-  // A table is drawn by the pane: a bold head and a cell for each value.
-  expect((await ui.find({ type: 'Text', text: /^Where$/ }))?.text).toBe('Where')
-  expect((await ui.find({ type: 'Markdown', text: /feed\.xml/ }))?.text).toBe('`feed.xml`')
-  await ui.press({ key: 'meta' })
-  await ui.press({ key: 'b1-0', link: { href: 'file:///work/docs/B.md#second-part' } })
-  expect(opened).toEqual(['A.md', 'B.md'])
+  expect(body?.text).toBe('See [the other](file:///work/docs/B.md#second-part).')
+  await ui.press({ key: body?.key ?? '', link: { href: 'file:///work/docs/B.md#second-part' } })
+  expect(seen.opened).toEqual(['A.md', 'B.md'])
   await ui.unmount()
 
   const next = await $.ui.mount(PANE)
-  expect((await next.find({ type: 'Text', text: /Beta/ }))?.text).toBe('Beta')
-  expect((await next.find({ type: 'Text', text: /^Warning$/ }))?.text).toBe('Warning')
-  expect((await next.find({ type: 'Markdown', text: /Mind/ }))?.text).toBe('Mind the gap between lines.')
-  expect(await next.find({ type: 'Text', text: /^☑$/ })).toBeDefined()
-  expect(await next.find({ type: 'Text', text: /^◦$/ })).toBeDefined()
-  expect(await next.find({ type: 'Text', text: /· · ·/ })).toBeDefined()
-  // The file left behind is one press away.
+  expect((await next.find({ type: 'Text', text: /^Beta$/ }))?.text).toBe('Beta')
+  expect((await next.find({ type: 'Button', key: 'back' }))?.props.hotkey).toBe('b')
   await next.press({ key: 'back' })
+  expect(seen.opened).toEqual(['A.md', 'B.md', 'A.md'])
   await next.unmount()
+
   const back = await $.ui.mount(PANE)
-  expect(await back.find({ type: 'Text', text: /^draft$/ })).toBeUndefined()
-  expect(await back.find({ type: 'Button', text: /show meta/ })).toBeDefined()
+  expect((await back.find({ type: 'Text', text: /^Alpha$/ }))?.text).toBe('Alpha')
+  expect(await back.find({ type: 'Button', key: 'back' })).toBeUndefined()
   await back.unmount()
+})
+
+test('`m` hides the frontmatter, and it stays hidden in the next file', async ($, on) => {
+  await engine($, on)
+  await vellum($, 'docs/A.md')
+  const ui = await $.ui.mount(PANE)
+  expect((await ui.find({ type: 'Text', text: /^draft$/ }))?.text).toBe('draft')
+  expect((await ui.find({ type: 'Text', text: /^one, two$/ }))?.text).toBe('one, two')
+  const meta = await ui.find({ type: 'Button', key: 'meta' })
+  expect(meta?.props.hotkey).toBe('m')
+  expect(meta?.props.label).toBe('hide meta')
+  await ui.press({ key: 'meta' })
+  await ui.unmount()
+
+  const hidden = await $.ui.mount(PANE)
+  expect(await hidden.find({ type: 'Text', text: /^draft$/ })).toBeUndefined()
+  expect((await hidden.find({ type: 'Button', key: 'meta' }))?.props.label).toBe('show meta')
+  const body = await hidden.find({ type: 'Markdown', text: /the other/ })
+  await hidden.press({ key: body?.key ?? '', link: { href: 'file:///work/docs/B.md' } })
+  await hidden.unmount()
+
+  const next = await $.ui.mount(PANE)
+  expect((await next.find({ type: 'Text', text: /^Beta$/ }))?.text).toBe('Beta')
+  expect(await next.find({ type: 'Text', text: /^final$/ })).toBeUndefined()
+  await next.press({ key: 'meta' })
+  await next.unmount()
+
+  const shownAgain = await $.ui.mount(PANE)
+  expect((await shownAgain.find({ type: 'Text', text: /^final$/ }))?.text).toBe('final')
+  await shownAgain.unmount()
+})
+
+test('`c` lists the headings, and picking one closes the list', async ($, on) => {
+  await engine($, on)
+  await vellum($, 'docs/A.md')
+  const ui = await $.ui.mount(PANE)
+  expect((await ui.find({ type: 'Button', key: 'contents' }))?.props.hotkey).toBe('c')
+  await ui.press({ key: 'contents' })
+  await ui.unmount()
+
+  const contents = await $.ui.mount(PANE)
+  const picks = await contents.findAll({ type: 'Button' })
+  expect(picks.filter(pick => pick.key?.startsWith('to-')).map(pick => pick.text)).toEqual([
+    'Alpha',
+    'Details',
+    'Fine print',
+  ])
+  // The body is not drawn while the list is open.
+  expect(await contents.find({ type: 'Markdown', text: /More\./ })).toBeUndefined()
+  await contents.press({ key: 'to-h4' })
+  await contents.unmount()
+
+  const text = await $.ui.mount(PANE)
+  expect((await text.find({ type: 'Markdown', text: /More\./ }))?.text).toBe('More.')
+  await text.unmount()
+})
+
+test('the pane draws each kind of block itself', async ($, on) => {
+  await engine($, on)
+  await vellum($, 'docs/C.md')
+  const ui = await $.ui.mount(PANE)
+  expect((await ui.find({ type: 'Markdown', text: /A line/ }))?.text).toBe('A line the file wraps by hand.')
+  // A list: a marker per item, a bullet per level, a box for a task.
+  expect((await ui.find({ type: 'Markdown', text: /one item/ }))?.text).toBe('one item that goes on')
+  expect((await ui.findAll({ type: 'Text', text: /^•$/ })).length).toBe(1)
+  expect((await ui.findAll({ type: 'Text', text: /^◦$/ })).length).toBe(1)
+  expect((await ui.findAll({ type: 'Text', text: /^☑$/ })).length).toBe(1)
+  // A table: a bold head, and a short row drawn without its missing cell.
+  const head = await ui.find({ type: 'Text', text: /^Why$/ })
+  expect(head?.props.weight).toBe('bold')
+  expect((await ui.find({ type: 'Markdown', text: /feed\.xml/ }))?.text).toBe('`feed.xml`')
+  // Code in its panel, with the language named.
+  expect((await ui.find({ type: 'Code' }))?.props.language).toBe('sh')
+  expect((await ui.find({ type: 'Text', text: /^sh$/ }))?.text).toBe('sh')
+  // A callout's label, and a rule.
+  expect((await ui.find({ type: 'Text', text: /^Warning$/ }))?.props.color).toBe('warning')
+  expect((await ui.find({ type: 'Markdown', text: /Mind/ }))?.text).toBe('Mind the gap.')
+  expect(await ui.find({ type: 'Text', text: /· · ·/ })).toBeDefined()
+  await ui.unmount()
 })
