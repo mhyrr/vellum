@@ -2,6 +2,8 @@ import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
+import { SECOND, TOUR } from './tour.fixture'
+
 const PANE = {
   plugin: 'vellum',
   component: 'Pane',
@@ -18,6 +20,8 @@ const PANE = {
 } as const
 
 const FILES: Record<string, string> = {
+  '/work/demo/tour.md': TOUR,
+  '/work/demo/second.md': SECOND,
   '/work/docs/A.md': [
     '---',
     'status: draft',
@@ -231,4 +235,30 @@ test('the pane draws each kind of block itself', async ($, on) => {
   expect((await ui.find({ type: 'Markdown', text: /Mind/ }))?.text).toBe('Mind the gap.')
   expect(await ui.find({ type: 'Text', text: /· · ·/ })).toBeDefined()
   await ui.unmount()
+})
+
+test('the tour opens, and its last link opens the second page', async ($, on) => {
+  const seen = await engine($, on)
+  await vellum($, 'demo/tour.md')
+  const ui = await $.ui.mount(PANE)
+  // The title shows twice: in the frontmatter rows, and as the H1 in the accent colour.
+  const titles = await ui.findAll({ type: 'Text', text: /^A tour of Vellum$/ })
+  expect(titles.map(title => title.props.color)).toEqual([undefined, 'claude'])
+  const labels = await ui.findAll({ type: 'Text', text: /^(Note|Tip|Important|Warning|Caution)$/ })
+  // The table has a column headed Note too; a callout's label has a colour.
+  expect(labels.filter(label => label.props.color !== undefined).map(label => [label.text, label.props.color])).toEqual([
+    ['Note', 'suggestion'],
+    ['Tip', 'success'],
+    ['Important', 'claude'],
+    ['Warning', 'warning'],
+    ['Caution', 'error'],
+  ])
+  const next = await ui.find({ type: 'Markdown', text: /second page\]\(file:.*#going-back/ })
+  await ui.press({ key: next?.key ?? '', link: { href: 'file:///work/demo/second.md#going-back' } })
+  expect(seen.opened).toEqual(['tour.md', 'second.md'])
+  await ui.unmount()
+
+  const second = await $.ui.mount(PANE)
+  expect((await second.find({ type: 'Text', text: /^The second page$/ }))?.text).toBe('The second page')
+  await second.unmount()
 })

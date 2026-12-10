@@ -17,6 +17,8 @@ import {
   split,
   withLinks,
 } from './markdown'
+import type { Segment } from './markdown'
+import { SECOND, TOUR } from './tour.fixture'
 
 const lines = (...rows: string[]) => rows.join('\n')
 
@@ -309,5 +311,66 @@ describe('paths', () => {
     expect(slugOf('Hello, World!')).toBe('hello-world')
     expect(slugOf('Café au lait')).toBe('café-au-lait')
     expect(slugOf('snake_case and-dash')).toBe('snake_case-and-dash')
+  })
+})
+
+describe('demo/tour.md', () => {
+  const bodies = split(TOUR).flatMap(block => (block.kind === 'body' ? segments(block.text) : []))
+  const of = <K extends Segment['kind']>(kind: K) =>
+    bodies.filter((segment): segment is Extract<Segment, { kind: K }> => segment.kind === kind)
+
+  test('has flat frontmatter, drawn as rows', () => {
+    const rows = pairsOf(frontmatter(TOUR).meta)
+    expect(rows?.map(([name]) => name)).toEqual(['title', 'kind', 'tags', 'reading'])
+  })
+
+  test('has headings at levels 1 to 4, none from inside its fence', () => {
+    const headings = split(TOUR).filter(block => block.kind === 'heading')
+    expect(headings.map(block => (block.kind === 'heading' ? block.level : 0))).toEqual([1, 2, 3, 4, 2, 2])
+    expect(headings.map(block => block.text)).not.toContain('A heading in a fence is code, not a heading')
+  })
+
+  test('opens with one wrapped paragraph of bold, italic, code and a link', () => {
+    const first = of('text')[0]?.text ?? ''
+    expect(first.split('\n').length).toBe(1)
+    for (const mark of ['**bold**', '*italic*', '`inline code`', '[the second page](second.md)']) {
+      expect(first).toContain(mark)
+    }
+  })
+
+  test('has a table with a cell too wide for its column', () => {
+    const [table] = of('table')
+    if (table === undefined) throw new Error('no table')
+    const count = table.head.length
+    const natural = Array.from({ length: count }, (_, column) =>
+      Math.max(3, ...[table.head, ...table.rows].map(row => (row[column] ?? '').length)),
+    )
+    const widths = fit(natural, 88 - 2 * (count - 1))
+    expect(natural.some((width, column) => width > (widths[column] ?? 0))).toBe(true)
+  })
+
+  test('has a code block with a language', () => {
+    expect(of('code').map(code => code.language)).toEqual(['markdown'])
+  })
+
+  test('has a nested list and a task list', () => {
+    const [nested, tasks] = of('list')
+    expect(nested?.items.map(item => item.level)).toEqual([0, 1, 1, 2, 0, 0])
+    expect(tasks?.items.map(item => item.isDone)).toEqual([true, true, false, false])
+  })
+
+  test('has a plain quote and each of the five callouts', () => {
+    expect(of('quote').map(quote => quote.label)).toEqual(['', 'NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'CAUTION'])
+  })
+
+  test('has a rule', () => {
+    expect(of('rule').length).toBe(1)
+  })
+
+  test('links to a section of the second page, and that section exists', () => {
+    const { text } = withLinks(TOUR, '/work/demo', '/work/demo/tour.md')
+    expect(text).toContain('](file:///work/demo/second.md#going-back)')
+    const slugs = split(SECOND).flatMap(block => (block.kind === 'heading' ? [block.slug] : []))
+    expect(slugs).toContain('going-back')
   })
 })

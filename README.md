@@ -95,7 +95,8 @@ Vellum is a hooks module, and it does three things you should know about:
 ```
 claude --plugin-dir .          # run a session with the mod loaded from this folder
 claude plugin validate .       # check the manifest and the module
-claude plugin test .           # run hooks/vellum.test.tsx
+claude plugin test .           # run the tests in hooks/
+sh demo/fixture.sh             # after editing demo/*.md: copy the pages into the tests' fixture
 ```
 
 ## License
