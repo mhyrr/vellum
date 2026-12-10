@@ -456,7 +456,7 @@ const follow = async (
 
 const LINKS = `# Markdown file links
 
-The person reads markdown files in a reading pane that opens when they click a link in your reply. When you name a markdown file (.md, .markdown or .mdx) in a reply, write it as a markdown link whose target is the file's path, relative to the working directory: [docs/SPEC.md](docs/SPEC.md). To point at one section, add its heading as a fragment: [the storage section](docs/CORE.md#storage). Do not put such a path in backticks or leave it as bare text, since the pane cannot open those.`
+The person reads markdown files in Vellum, a reading pane that opens when they click a link in your reply. Write every markdown file you mention (.md, .markdown or .mdx) as a markdown link whose target is the file's path, relative to the working directory: [docs/SPEC.md](docs/SPEC.md). Do this each time you name the file, not only the first time, and for every kind of document: a README, a design or plan, a spec, notes, a skill or instruction file. When you create or change a markdown file, name it as a link in your reply, so they can open it. To point at one section, add its heading as a fragment: [the storage section](docs/CORE.md#storage). Never put such a path in backticks or leave it as bare text, since the pane cannot open those. They can also type /vellum and a path.`
 
 export const register: Register = on => {
   on('prompt.compose', async ($, e, next) => {
