@@ -28,6 +28,20 @@ claude plugin install vellum --marketplace mhyrr/vellum
 In the desktop app, where `/plugin` does not run: click + next to the prompt
 box, then Plugins, Add marketplace with `mhyrr/vellum`, then Add plugin.
 
+## Try it
+
+The repository holds a sample page, [demo/tour.md](demo/tour.md), that uses
+every block Vellum draws. Get a copy and open it:
+
+```
+git clone https://github.com/mhyrr/vellum
+cd vellum
+claude
+```
+
+Then type `/vellum demo/tour.md`. To try a click, ask Claude which file to read
+first, and click `demo/tour.md` in the reply.
+
 ## Use
 
 - Click the name of a markdown file in one of Claude's replies. This needs the
@@ -93,6 +107,11 @@ Vellum is a hooks module, and it does three things you should know about:
 - Table alignment markers, images, raw HTML and reference-style links are not
   handled yet.
 - The code panel's tint is chosen for a dark theme.
+
+## Report a problem
+
+Open an issue at [github.com/mhyrr/vellum/issues](https://github.com/mhyrr/vellum/issues)
+with a screenshot, the terminal app you use, and your Claude Code theme.
 
 ## Develop
 
