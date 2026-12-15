@@ -264,11 +264,44 @@ describe('withLinks', () => {
     expect(withLinks('[img](pic.png)', base, self).text).toBe('[img](pic.png)')
   })
 
-  test('a bare path to a markdown file is pressable', () => {
+  test('a bare path to a markdown file becomes a link', () => {
     const { text, pressableLinks } = withLinks('Read notes/plan.md first.', base, self)
-    expect(text).toBe('Read notes/plan.md first.')
-    expect(pressableLinks).toEqual(
-      expect.arrayContaining(['notes/plan.md', '/work/docs/notes/plan.md', 'file:///work/docs/notes/plan.md']),
+    expect(text).toBe('Read [notes/plan.md](file:///work/docs/notes/plan.md) first.')
+    expect(pressableLinks).toEqual(['file:///work/docs/notes/plan.md'])
+  })
+
+  test('a markdown path in a code span becomes a link, and keeps its code style', () => {
+    expect(withLinks('Left: `notes/plan.md`, `lib/a.ex`.', base, self).text).toBe(
+      'Left: [`notes/plan.md`](file:///work/docs/notes/plan.md), `lib/a.ex`.',
+    )
+  })
+
+  test('a code span that is more than a path is left alone', () => {
+    const source = 'Type `/vellum docs/FILE.md` or see `priv/skills/<name>/SKILL.md`.'
+    expect(withLinks(source, base, self).text).toBe(source)
+  })
+
+  test('a path with a fragment keeps it', () => {
+    expect(withLinks('See `B.md#second-part`.', base, self).text).toBe(
+      'See [`B.md#second-part`](file:///work/docs/B.md#second-part).',
+    )
+  })
+
+  test('a link, and a path inside its text, are linked once', () => {
+    expect(withLinks('[docs/B.md](B.md) and [`B.md`](B.md)', base, self).text).toBe(
+      '[docs/B.md](file:///work/docs/B.md) and [`B.md`](file:///work/docs/B.md)',
+    )
+  })
+
+  test('a URL that ends in a markdown file is left alone', () => {
+    const source = 'From https://example.com/guide.md and <https://example.com/b.md>.'
+    expect(withLinks(source, base, self).text).toBe(source)
+  })
+
+  test('a fenced block is left alone', () => {
+    const source = ['```sh', 'cat notes/plan.md', '```', 'Then notes/plan.md.'].join('\n')
+    expect(withLinks(source, base, self).text).toBe(
+      ['```sh', 'cat notes/plan.md', '```', 'Then [notes/plan.md](file:///work/docs/notes/plan.md).'].join('\n'),
     )
   })
 

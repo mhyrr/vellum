@@ -353,34 +353,65 @@ export const fit = (natural: number[], room: number) => {
   return widths
 }
 
+/** A path to a markdown file, with an optional `#fragment`, and nothing else. */
+const MD_PATH = /^(?:[\w.@~-]+\/)*[\w.@~-]+\.(?:md|markdown|mdx)(?:#[\w%.-]*)?$/i
+
+/**
+ * In one line of prose, each piece that names a markdown file without linking
+ * to it: a link (left alone), a URL (left alone), a code span, or a bare path.
+ */
+const NAMED =
+  /(\[[^\]\n]*\]\([^)\n]*\))|(<?[a-z][a-z0-9+.-]*:\/\/[^\s>)]*>?)|`([^`\n]+)`|(?<![\w/.@~-])((?:[\w.@~-]+\/)*[\w.@~-]+\.(?:md|markdown|mdx)(?:#[\w%.-]*)?)(?![\w/-])/gi
+
 /**
  * Makes a block's links ones a `Markdown` draws and the pane can answer: a
- * relative target becomes a `file:` address, and every markdown file named,
- * as a link or as a bare path, is listed for `pressableLinks`.
+ * relative target becomes a `file:` address, and a markdown file named in a
+ * code span or as a bare path becomes a link too. The engine draws a path in a
+ * code span as a link of its own, which opens its own viewer; only a link
+ * written in the markdown reaches `onLinkPress`. Fenced blocks are left alone.
  */
 export const withLinks = (text: string, base: string, self: string) => {
   const pressable = new Set<string>()
-  const rewritten = text.replace(
+  const addressOf = (target: string) => {
+    const { path, fragment } = parseTarget(target)
+    const file = path === '' ? self : resolve(base, path)
+    if (file === '' || !MD.test(file)) return null
+    const href = `file://${encodeURI(file)}${fragment === '' ? '' : `#${encodeURIComponent(fragment)}`}`
+    pressable.add(href)
+
+    return href
+  }
+  const linked = text.replace(
     /\]\(\s*<?([^)\s>]+)>?(\s+"[^"]*")?\s*\)/g,
     (whole, target: string, title: string | undefined) => {
       if (/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith('file:')) {
         return whole
       }
-      const { path, fragment } = parseTarget(target)
-      const file = path === '' ? self : resolve(base, path)
-      if (file === '' || !MD.test(file)) return whole
-      const href = `file://${encodeURI(file)}${fragment === '' ? '' : `#${encodeURIComponent(fragment)}`}`
-      pressable.add(href)
+      const href = addressOf(target)
 
-      return `](${href}${title ?? ''})`
+      return href === null ? whole : `](${href}${title ?? ''})`
     },
   )
-  for (const [path] of text.matchAll(/(?:[\w.@~-]+\/)*[\w.@-]+\.(?:md|markdown|mdx)\b/gi)) {
-    const file = resolve(base, path)
-    pressable.add(path)
-    pressable.add(file)
-    pressable.add(`file://${encodeURI(file)}`)
-  }
+  let fence = ''
+  const lines = linked.split('\n').map(line => {
+    const mark = /^\s{0,3}(```+|~~~+)/.exec(line)?.[1]
+    if (mark !== undefined) {
+      if (fence === '') fence = mark.charAt(0)
+      else if (mark.charAt(0) === fence) fence = ''
 
-  return { text: rewritten, pressableLinks: [...pressable].slice(0, 256) }
+      return line
+    }
+    if (fence !== '') return line
+
+    return line.replace(NAMED, (whole, link?: string, url?: string, code?: string, bare?: string) => {
+      if (link !== undefined || url !== undefined) return whole
+      const path = code ?? bare ?? ''
+      if (!MD_PATH.test(path)) return whole
+      const href = addressOf(path)
+
+      return href === null ? whole : `[${whole}](${href})`
+    })
+  })
+
+  return { text: lines.join('\n'), pressableLinks: [...pressable].slice(0, 256) }
 }

@@ -174,7 +174,7 @@ test('`m` hides the frontmatter, and it stays hidden in the next file', async ($
   expect(await hidden.find({ type: 'Text', text: /^draft$/ })).toBeUndefined()
   expect((await hidden.find({ type: 'Button', key: 'meta' }))?.props.label).toBe('show meta')
   const body = await hidden.find({ type: 'Markdown', text: /the other/ })
-  await hidden.press({ key: body?.key ?? '', link: { href: 'file:///work/docs/B.md' } })
+  await hidden.press({ key: body?.key ?? '', link: { href: 'file:///work/docs/B.md#second-part' } })
   await hidden.unmount()
 
   const next = await $.ui.mount(PANE)
@@ -261,4 +261,30 @@ test('the tour opens, and its last link opens the second page', async ($, on) =>
   const second = await $.ui.mount(PANE)
   expect((await second.find({ type: 'Text', text: /^The second page$/ }))?.text).toBe('The second page')
   await second.unmount()
+})
+
+const REPLY = (text: string) =>
+  ({
+    plugin: 'vellum',
+    component: 'AssistantMessage',
+    requestId: 'reply-1',
+    surface: 'terminal',
+    props: { text, isFirstOfReply: true },
+  }) as const
+
+test('a markdown file named in a reply, linked or in backticks, opens in the pane', async ($, on) => {
+  const seen = await engine($, on)
+  const text = [
+    // As a reply really wrote it: paths in backticks, which the engine would
+    // otherwise draw as links to its own viewer.
+    '- **Left uncommitted, not mine:** `priv/repo/seeds.exs` (changed during the session),',
+    '  `docs/A.md`, `docs/GTM/cycles/` and `marketing/`. See also [the beta](docs/B.md).',
+  ].join('\n')
+  const ui = await $.ui.mount(REPLY(text))
+  const body = await ui.find({ type: 'Markdown', text: /docs\/A\.md/ })
+  expect(body?.text).toContain('[`docs/A.md`](file:///work/docs/A.md)')
+  await ui.press({ key: body?.key ?? '', link: { href: 'file:///work/docs/A.md' } })
+  await ui.press({ key: body?.key ?? '', link: { href: 'file:///work/docs/B.md' } })
+  expect(seen.opened).toEqual(['A.md', 'B.md'])
+  await ui.unmount()
 })
