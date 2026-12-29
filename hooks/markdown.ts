@@ -136,7 +136,7 @@ export type Item = { level: number; marker: string; isDone: boolean; text: strin
 
 export type Segment =
   | { kind: 'text'; text: string }
-  | { kind: 'table'; head: string[]; rows: string[][] }
+  | { kind: 'table'; head: string[]; align: ('left' | 'center' | 'right')[]; rows: string[][] }
   | { kind: 'code'; language: string; source: string }
   | { kind: 'list'; items: Item[]; isLoose: boolean }
   | { kind: 'quote'; label: string; text: string }
@@ -146,13 +146,29 @@ export const FENCE = /^\s{0,3}(```+|~~~+)/
 export const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
 export const STARTS_BLOCK = /^\s*(?:[-*+]\s|\d+[.)]\s|>|\||<|#{1,6}\s|(?:[-*_]\s*){3,}$|=+\s*$)/
 
-export const cellsOf = (line: string) =>
-  line
-    .trim()
-    .replace(/^\|/, '')
-    .replace(/\|$/, '')
-    .split(/(?<!\\)\|/)
-    .map(cell => cell.trim().replace(/\\\|/g, '|'))
+export const cellsOf = (line: string) => {
+  const parts = line.trim().replace(/^\|/, '').split(/(\\[\\`|]|`+|\|)/)
+  const cells: string[] = []
+  let cell = ''
+  for (let at = 0; at < parts.length; at += 1) {
+    const part = parts[at] ?? ''
+    if (part === '|') {
+      cells.push(cell)
+      cell = ''
+      continue
+    }
+    // Only a matching run of backticks closes a code span. An unmatched run is literal.
+    const end = part.startsWith('`') ? parts.indexOf(part, at + 1) : -1
+    if (end === -1) cell += part
+    else {
+      cell += parts.slice(at, end + 1).join('')
+      at = end
+    }
+  }
+  if (cell !== '' || cells.length === 0) cells.push(cell)
+
+  return cells.map(value => value.trim().replace(/\\\|/g, '|'))
+}
 
 /**
  * Joins the lines of a paragraph, a list item or a quote that the file wraps
@@ -332,20 +348,24 @@ export const segments = (source: string): Segment[] => {
       rows.push(cellsOf(lines[at] ?? ''))
     }
     at -= 1
-    found.push({ kind: 'table', head: cellsOf(line), rows })
+    const align = cellsOf(under).map(rule =>
+      !rule.endsWith(':') ? 'left' : rule.startsWith(':') ? 'center' : 'right',
+    )
+    found.push({ kind: 'table', head: cellsOf(line), align, rows })
   }
   flush()
 
   return found
 }
 
-/** Column widths that fit `room`: the widest column gives way first. */
+/** The widest column gives way first. If the table still cannot fit, draw records instead. */
 export const fit = (natural: number[], room: number) => {
-  const widths = natural.slice()
+  const minimum = natural.reduce((sum, width) => sum + Math.min(width, 6), 0)
+  if (minimum > room) return undefined
+  const widths = natural.map(width => Math.min(width, room))
   let over = widths.reduce((sum, width) => sum + width, 0) - room
   while (over > 0) {
     const widest = widths.indexOf(Math.max(...widths))
-    if ((widths[widest] ?? 0) <= 6) break
     widths[widest] = (widths[widest] ?? 0) - 1
     over -= 1
   }

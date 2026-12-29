@@ -373,13 +373,33 @@ export const register: Register = on => {
                       Math.max(3, ...all.map(row => plain(row[column] ?? '').length)),
                     )
                     const widths = fit(natural, measure - 2 * (count - 1))
+                    if (widths === undefined) {
+                      const records = segment.rows.length === 0 ? [[]] : segment.rows
+
+                      return (
+                        <Box flexDirection="column" marginTop={1}>
+                          {records.map((row, line) => (
+                            <Box flexDirection="column" marginTop={line === 0 ? 0 : 1}>
+                              {natural.map((_, column) => (
+                                <Box flexDirection="column">
+                                  <Text weight="bold">{plain(segment.head[column] ?? '') || `Column ${column + 1}`}</Text>
+                                  {row[column] !== undefined && markdown(`${key}-${line}-${column}`, row[column] ?? '')}
+                                </Box>
+                              ))}
+                            </Box>
+                          ))}
+                        </Box>
+                      )
+                    }
+                    const positions = { left: 'flex-start', center: 'center', right: 'flex-end' } as const
+                    const justify = (column: number) => positions[segment.align[column] ?? 'left']
                     const isLoose = natural.some((width, column) => width > (widths[column] ?? 0))
 
                     return (
                       <Box flexDirection="column" marginTop={1}>
                         <Box flexDirection="row" columnGap={2}>
                           {widths.map((width, column) => (
-                            <Box width={width} flexShrink={0}>
+                            <Box width={width} flexShrink={0} justifyContent={justify(column)}>
                               <Text weight="bold">{plain(segment.head[column] ?? '')}</Text>
                             </Box>
                           ))}
@@ -388,7 +408,7 @@ export const register: Register = on => {
                         {segment.rows.map((row, line) => (
                           <Box flexDirection="row" columnGap={2} marginTop={isLoose && line > 0 ? 1 : 0}>
                             {widths.map((width, column) => (
-                              <Box width={width} flexShrink={0}>
+                              <Box width={width} flexShrink={0} justifyContent={justify(column)}>
                                 {markdown(`${key}-${line}-${column}`, row[column] ?? '')}
                               </Box>
                             ))}

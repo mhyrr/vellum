@@ -66,6 +66,12 @@ const FILES: Record<string, string> = {
     'End.',
   ].join('\n'),
   '/work/docs/B.md': '---\nstatus: final\n---\n# Beta\n\nText.\n\n## Second part\n\nEnd.',
+  '/work/docs/table.md': [
+    '| Project | Language | Amount |',
+    '| :--- | :---: | ---: |',
+    '| First | `a|b` | 12 |',
+    '| Second | Java | 34 |',
+  ].join('\n'),
 }
 
 /** What the engine was asked to do, as the hooks below record it. */
@@ -211,6 +217,28 @@ test('`c` lists the headings, and picking one closes the list', async ($, on) =>
   const text = await $.ui.mount(PANE)
   expect((await text.find({ type: 'Markdown', text: /More\./ }))?.text).toBe('More.')
   await text.unmount()
+})
+
+test('the table aligns headings and values alike and keeps code intact', async ($, on) => {
+  await engine($, on)
+  await vellum($, 'docs/table.md')
+  const ui = await $.ui.mount(PANE)
+  const cells = (await ui.findAll({ type: 'Box' })).filter(cell => cell.props.flexShrink === 0)
+  const align = ['flex-start', 'center', 'flex-end']
+  expect(cells.map(cell => cell.props.justifyContent)).toEqual([...align, ...align, ...align])
+  expect((await ui.find({ type: 'Markdown', text: /a\|b/ }))?.text).toBe('`a|b`')
+  await ui.unmount()
+})
+
+test('a narrow pane draws one labelled record per row', async ($, on) => {
+  await engine($, on)
+  await vellum($, 'docs/table.md')
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 24 } })
+  expect((await ui.findAll({ type: 'Text', text: /^Project$/ })).length).toBe(2)
+  expect((await ui.findAll({ type: 'Text', text: /^Amount$/ })).length).toBe(2)
+  const values = await ui.findAll({ type: 'Markdown' })
+  expect(values.map(value => value.text)).toEqual(['First', '`a|b`', '12', 'Second', 'Java', '34'])
+  await ui.unmount()
 })
 
 test('the pane draws each kind of block itself', async ($, on) => {

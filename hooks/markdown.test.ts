@@ -140,7 +140,12 @@ describe('segments', () => {
 
   test('a row with fewer cells than the head keeps the cells it has', () => {
     const [table] = segments(lines('| A | B | C |', '| --- | :-: | --: |', '| 1 | 2 |', '| x | y | z |'))
-    expect(table).toEqual({ kind: 'table', head: ['A', 'B', 'C'], rows: [['1', '2'], ['x', 'y', 'z']] })
+    expect(table).toEqual({
+      kind: 'table',
+      head: ['A', 'B', 'C'],
+      align: ['left', 'center', 'right'],
+      rows: [['1', '2'], ['x', 'y', 'z']],
+    })
   })
 
   test('a pipe inside a fence is not a table', () => {
@@ -212,13 +217,26 @@ describe('cellsOf and fit', () => {
     expect(cellsOf('a | b')).toEqual(['a', 'b'])
   })
 
+  test('pipes inside matching code spans stay in the cell, including spans with a literal backtick', () => {
+    expect(cellsOf('| `a|b` | ``x`|y`` | c |')).toEqual(['`a|b`', '``x`|y``', 'c'])
+    expect(cellsOf('a | `b|c` | d\\|')).toEqual(['a', '`b|c`', 'd|'])
+  })
+
+  test('unmatched or escaped backticks do not hide separators', () => {
+    expect(cellsOf('| `a | b |')).toEqual(['`a', 'b'])
+    expect(cellsOf('| \\`a | b\\` |')).toEqual(['\\`a', 'b\\`'])
+  })
+
   test('the widest column gives way first', () => {
     expect(fit([10, 40, 5], 30)).toEqual([10, 15, 5])
     expect(fit([10, 20], 50)).toEqual([10, 20])
+    expect(fit([3, 8, 10_000], 15)).toEqual([3, 6, 6])
   })
 
-  test('no column shrinks below six cells', () => {
-    expect(fit([20, 20], 5)).toEqual([6, 6])
+  test('a table that would need to shrink a column below six cells switches to records', () => {
+    expect(fit([20, 20], 12)).toEqual([6, 6])
+    expect(fit([20, 20], 11)).toBeUndefined()
+    expect(fit([3, 3, 3], 8)).toBeUndefined()
   })
 })
 
@@ -379,6 +397,7 @@ describe('demo/tour.md', () => {
       Math.max(3, ...[table.head, ...table.rows].map(row => (row[column] ?? '').length)),
     )
     const widths = fit(natural, 88 - 2 * (count - 1))
+    if (widths === undefined) throw new Error('expected the demo table to fit')
     expect(natural.some((width, column) => width > (widths[column] ?? 0))).toBe(true)
   })
 

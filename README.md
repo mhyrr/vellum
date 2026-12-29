@@ -74,7 +74,9 @@ Keys, while the pane has the keyboard:
 - **Headings**: a title in the accent colour, and a thin rule above each section.
 - **Paragraphs**: lines the file wraps by hand are joined and wrapped once, at
   the pane's width, up to 88 columns.
-- **Tables**: columns sized to fit, a bold header row, cells that wrap in place.
+- **Tables** have a bold header row and wrapping cells. Columns follow the
+  alignment markers in the rule line. When they cannot fit in the pane,
+  each row appears as a record with labelled values.
 - **Code**: a tinted panel with syntax highlighting and the language's name.
 - **Lists**: hanging indents, a bullet per nesting level, task checkboxes.
 - **Quotes and callouts**: a coloured bar; `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
@@ -104,8 +106,7 @@ Vellum is a hooks module, and it does three things you should know about:
   Code's. Press `f` for the full window.
 - A list item that holds a second paragraph or a code block is drawn the plain
   way, as a reply draws it.
-- Table alignment markers, images, raw HTML and reference-style links are not
-  handled yet.
+- Images, raw HTML and reference-style links are not handled yet.
 - The code panel's tint is chosen for a dark theme.
 
 ## Report a problem
